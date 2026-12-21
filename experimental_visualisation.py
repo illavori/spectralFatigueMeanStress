@@ -1,10 +1,14 @@
 # -*- coding: utf-8 -*-
 """Experimental results figures for the manuscript.
 
-Four figures only: experimental/predicted parity (two panels), FD/RFC
-logarithmic difference, experimental logarithmic error and FD/RFC
-appendix parity (two panels). Predictions are input values, not recalculated.
-Displays figures only. Does not save figures or produce output files.
+Figures (revised manuscript numbering), with SAVE_FIGURES = True:
+  Fig. 7     Parity_experimental_vs_predicted_SWT / _Goodman   predicted versus measured lives
+  Fig. 8     RFC_difference_slogN_SWT_Goodman                  RMS log FD-RFC differences
+  Fig. 9     Accuracy_slogN_experimental_SWT_Goodman           RMS log errors versus measured lives
+  Fig. A.15  Parity_FD_vs_RFC_appendix_SWT / _Goodman          FD versus cycle-mean RFC lives
+  Fig. A.16  the same files with suffix _global_mean_reference  (set RFC_REFERENCE = 'global')
+Predictions are input values from experimental_postprocessing.py; they are not recalculated.
+TB lives use the component formulation (spectral_fatigue.Tovo_Benasciutti_components).
 """
 from pathlib import Path
 import numpy as np
@@ -17,6 +21,9 @@ from matplotlib.lines import Line2D
 SAVE_FIGURES = False
 SAVE_DIR = Path('fatigue_results_plots')
 SHOW_FIGURES = True
+# RFC reference for the RFC lives: 'cycle' (individual cycle means, main text) or
+# 'global' (process mean assigned to every cycle, Fig. A.16).
+RFC_REFERENCE = 'cycle'
 
 plt.rcParams.update({'font.family': 'serif', 'font.serif': ['STIXGeneral'],
                      'mathtext.fontset': 'stix', 'font.size': 13,
@@ -28,35 +35,35 @@ plt.rcParams.update({'font.family': 'serif', 'font.serif': ['STIXGeneral'],
 # Data order for each test: [Experimental, RFC, NB, TB, DK]
 
 data_swt = {
-    "VA1-CM3": [74783, 112934, 82054, 88616, 83548],
-    "VA1-CM4": [84634, 153740, 137321, 149117, 139810],
-    "VA1-CM5": [166708, 415345, 383652, 418184, 390979],
-    "VA2-CM2": [125662, 216755, 117207, 124405, 120430],
-    "VA2-CM3": [90875, 153521, 125805, 136343, 128107],
-    "VA2-CM4": [139497, 236102, 227619, 248222, 231998],
-    "VA3-CM1": [209089, 375013, 235991, 251889, 241755],
-    "VA3-CM2": [158609, 334320, 264754, 284969, 269780],
-    "VA3-CM3": [220737, 441051, 434716, 471486, 442652],
-    "VA3-CM4": [499077, 944729, 913984, 988754, 930597],
-    "VA4-CM1": [874671, 1053748, 929614, 993323, 948011],
-    "VA4-CM2": [904118, 1198758, 1189783, 1273211, 1212306],
-    "VA4-CM3": [1209786, 2378437, 2369549, 2543681, 2412574],
+    "VA1-CM3": [74783, 112934, 82054, 87290.67409517431, 83548],
+    "VA1-CM4": [84634, 153740, 137321, 147368.48772632092, 139810],
+    "VA1-CM5": [166708, 415345, 383652, 418173.1778486872, 390979],
+    "VA2-CM2": [125662, 216755, 117207, 122894.27267997195, 120430],
+    "VA2-CM3": [90875, 153521, 125805, 134038.0997852908, 128107],
+    "VA2-CM4": [139497, 236102, 227619, 244894.0213946916, 231998],
+    "VA3-CM1": [209089, 375013, 235991, 247528.95491159227, 241755],
+    "VA3-CM2": [158609, 334320, 264754, 279180.9403580735, 269780],
+    "VA3-CM3": [220737, 441051, 434716, 462115.5366571241, 442652],
+    "VA3-CM4": [499077, 944729, 913984, 975035.5405763594, 930597],
+    "VA4-CM1": [874671, 1053748, 929614, 972206.539487896, 948011],
+    "VA4-CM2": [904118, 1198758, 1189783, 1246414.867443425, 1212306],
+    "VA4-CM3": [1209786, 2378437, 2369549, 2493584.9072972303, 2412574],
 }
 
-data_walker = {
-    "VA1-CM3": [74783, 113187, 82250, 88825, 83747],
-    "VA1-CM4": [84634, 153939, 137513, 149322, 140006],
-    "VA1-CM5": [166708, 415128, 383508, 418015, 390832],
-    "VA2-CM2": [125662, 217433, 117580, 124798, 120813],
-    "VA2-CM3": [90875, 153875, 126107, 136667, 128414],
-    "VA2-CM4": [139497, 236403, 227921, 248544, 232306],
-    "VA3-CM1": [209089, 376556, 236945, 252904, 242734],
-    "VA3-CM2": [158609, 335512, 265695, 285975, 270739],
-    "VA3-CM3": [220737, 442137, 435793, 472642, 443748],
-    "VA3-CM4": [499077, 945826, 915086, 989923, 931719],
-    "VA4-CM1": [874671, 1058612, 933835, 997816, 952318],
-    "VA4-CM2": [904118, 1203559, 1194530, 1278269, 1217145],
-    "VA4-CM3": [1209786, 2385018, 2376076, 2550637, 2419222],
+data_walker = {  # gamma = 0.4774 (Dowling et al., 2009)
+    "VA1-CM3": [74783, 104683, 75823, 80648.84049231786, 77202],
+    "VA1-CM4": [84634, 147241, 131164, 140780.54360817242, 133541],
+    "VA1-CM5": [166708, 422735, 388832, 424160.03507878695, 396258],
+    "VA2-CM2": [125662, 194501, 105311, 110385.04845900027, 108194],
+    "VA2-CM3": [90875, 141957, 116077, 123646.18732722904, 118200],
+    "VA2-CM4": [139497, 226084, 217705, 234251.3872067884, 221893],
+    "VA3-CM1": [209089, 324986, 205460, 215378.1227646802, 210452],
+    "VA3-CM2": [158609, 295420, 234380, 247005.93967983345, 238821],
+    "VA3-CM3": [220737, 404814, 398959, 423933.5082716591, 406238],
+    "VA3-CM4": [499077, 905367, 875027, 933419.171855791, 890929],
+    "VA4-CM1": [874671, 896071, 793230, 828922.5570102563, 808855],
+    "VA4-CM2": [904118, 1041065, 1034058, 1082486.8051394897, 1053567],
+    "VA4-CM3": [1209786, 2152114, 2145609, 2256634.788078145, 2184502],
 }
 
 data_goodman = {
@@ -77,6 +84,59 @@ data_goodman = {
 
 CORRECTIONS = {"SWT": data_swt, "Goodman": data_goodman}  # Walker retained above for reference only
 
+# Global-mean RFC lives (RFC_MEAN_STRESS_MODE = 'global' in experimental_postprocessing.py).
+RFC_GLOBAL_LIVES = {
+    "SWT": {
+        "VA1-CM3": 104118.5,
+        "VA1-CM4": 150205.4,
+        "VA1-CM5": 417867.3,
+        "VA2-CM2": 190337.3,
+        "VA2-CM3": 144700.1,
+        "VA2-CM4": 234623.0,
+        "VA3-CM1": 333736.0,
+        "VA3-CM2": 314413.3,
+        "VA3-CM3": 436885.9,
+        "VA3-CM4": 933843.5,
+        "VA4-CM1": 1020781.0,
+        "VA4-CM2": 1188063.1,
+        "VA4-CM3": 2371191.0,
+    },
+    "Walker": {
+        "VA1-CM3": 96138.9,
+        "VA1-CM4": 143664.0,
+        "VA1-CM5": 425443.1,
+        "VA2-CM2": 169773.5,
+        "VA2-CM3": 133412.5,
+        "VA2-CM4": 224588.6,
+        "VA3-CM1": 287867.8,
+        "VA3-CM2": 277128.4,
+        "VA3-CM3": 400788.9,
+        "VA3-CM4": 894358.6,
+        "VA4-CM1": 867030.2,
+        "VA4-CM2": 1031344.9,
+        "VA4-CM3": 2145252.7,
+    },
+    "Goodman": {
+        "VA1-CM3": 46838.6,
+        "VA1-CM4": 110054.1,
+        "VA1-CM5": 426517.4,
+        "VA2-CM2": 68762.3,
+        "VA2-CM3": 69535.5,
+        "VA2-CM4": 186669.9,
+        "VA3-CM1": 77070.5,
+        "VA3-CM2": 105648.9,
+        "VA3-CM3": 290429.7,
+        "VA3-CM4": 1038704.7,
+        "VA4-CM1": 387429.8,
+        "VA4-CM2": 695500.2,
+        "VA4-CM3": 3231628.7,
+    },
+}
+if RFC_REFERENCE == 'global':
+    for _corr, _data in {"SWT": data_swt, "Walker": data_walker, "Goodman": data_goodman}.items():
+        for _test, _vals in _data.items():
+            _vals[1] = RFC_GLOBAL_LIVES[_corr][_test]
+
 
 
 METHODS = ('RFC', 'NB', 'TB', 'DK')
@@ -87,6 +147,8 @@ MARKERS = {'RFC': 's', 'NB': 'D', 'TB': 'o', 'DK': '^'}
 
 
 def save_figure(fig, name):
+    if RFC_REFERENCE == 'global':
+        name += '_global_mean_reference'
     if SAVE_FIGURES:
         SAVE_DIR.mkdir(parents=True, exist_ok=True)
         fig.savefig(SAVE_DIR / (name + '.pdf'), bbox_inches='tight')
@@ -234,6 +296,8 @@ def main():
     plot_log_summary(metrics, 'rfc')
     plot_log_summary(metrics, 'exp')
     parity_figure('rfc')  # Appendix of manuscript
+    save_individual_parity_panels('experimental')  # Fig. 7 panels
+    save_individual_parity_panels('rfc')           # Fig. A.15 (A.16 with RFC_REFERENCE = 'global')
     if SHOW_FIGURES:
         plt.show()
     return metrics

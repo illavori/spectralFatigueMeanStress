@@ -8,5 +8,6 @@ This licence applies to:
 - experimental_data/
 - S-N fitting/Test_data.txt
 - Supplementary experimental fatigue-life results and predictions.xlsx
+- results/
 
 If you use these data, please cite the accompanying article (see Citation in README.md).
