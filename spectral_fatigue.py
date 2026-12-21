@@ -1,7 +1,8 @@
 # -*- coding: utf-8 -*-
 """Spectral fatigue models used by the IEC numerical evaluation.
 
-Author: Eguzkiñe Martinez Puente
+Authors: Eguzkiñe Martinez-Puente, Diego Díaz-Salamanca, Iñigo Llavori,
+Miguel Muñiz-Calvente, Markel Penalba
 Original module created on: 2023-03-07
 
 Moments use angular-frequency weights (2*pi*f)**n with integration over Hz.
@@ -80,7 +81,7 @@ def Tovo_Benasciutti_components(Mo, k, C, Sm_cor=None, Sm=0.0,
     d_RC(m) = alpha2**(k-1) * d_NB(m/alpha2). The physical mean in both
     original component integrals remains Sm. C is RANGE-based, as in Narrowband.
     Retains the TB cycle-distribution and constant-cycle-mean approximations.
-    The nonnegative process means used in Paper 04 are supported.
+    Only nonnegative process means (Sm >= 0) are supported.
     """
     m0, m1, m2, _, m4 = np.asarray(Mo, dtype=float)
     if not (np.all(np.isfinite([m0,m1,m2,m4,k,C,Sm]))
