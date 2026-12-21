@@ -1,13 +1,12 @@
 # -*- coding: utf-8 -*-
 """Spectral fatigue models used by the IEC numerical evaluation.
 
-Authors: Eguzkiñe Martinez-Puente, Diego Díaz-Salamanca, Iñigo Llavori,
-Miguel Muñiz-Calvente, Markel Penalba
+Author: Eguzkiñe Martinez Puente
 Original module created on: 2023-03-07
 
 Moments use angular-frequency weights (2*pi*f)**n with integration over Hz.
 Damage rates use the RANGE-based S-N coefficient: N = C*(2*Sa)**(-k).
-Only NB, the TB multiplier, DK and their required helpers are included.
+NB, legacy TB multiplier, component-level TB and DK are included.
 Goodman PSD scaling is performed in numerical_evaluation.py; the direct
 Goodman integral options are retained within the shared damage functions.
 """
@@ -71,7 +70,61 @@ def Tovo_Benasciutti(Mo, k):
     rho_TB = (b + (1 - b) * alfa_2**(k - 1))
     return rho_TB
 
-def Dirlik(Mo, k, C, Sm_cor=None, Sm=0.0, Su=None, gamma=None, calibrate=True):
+def Tovo_Benasciutti_components(Mo, k, C, Sm_cor=None, Sm=0.0,
+                                Su=None, gamma=None, return_components=False):
+    """Constant-process-mean TB, correcting LC/NB and RC independently.
+
+    Benasciutti and Tovo (2006), Section 6.2: the damaging LC contribution
+    uses Rayleigh scale sqrt(m0) at rate nu0, and RC uses scale alpha2*sqrt(m0)
+    at rate nup. For SWT/Walker, changing the RC integration variable gives
+    d_RC(m) = alpha2**(k-1) * d_NB(m/alpha2). The physical mean in both
+    original component integrals remains Sm. C is RANGE-based, as in Narrowband.
+    Retains the TB cycle-distribution and constant-cycle-mean approximations.
+    The nonnegative process means used in Paper 04 are supported.
+    """
+    m0, m1, m2, _, m4 = np.asarray(Mo, dtype=float)
+    if not (np.all(np.isfinite([m0,m1,m2,m4,k,C,Sm]))
+            and m0 > 0 and m2 > 0 and m4 > 0 and k > 0 and C > 0):
+        raise ValueError('TB components require finite positive moments, k and C.')
+    if Sm < 0:
+        raise ValueError('This TB component implementation requires Sm >= 0.')
+    if Sm_cor not in (None, 'SWT', 'Walker', 'Goodman'):
+        raise ValueError('Unknown mean-stress correction.')
+    if Sm_cor == 'Walker' and (gamma is None or not 0 < gamma <= 1):
+        raise ValueError('Walker requires 0 < gamma <= 1.')
+    if Sm_cor == 'Goodman' and (Su is None or not np.isfinite(Su) or Su <= Sm):
+        raise ValueError('Goodman requires finite Su > Sm.')
+    a1 = m1 / np.sqrt(m0*m2)
+    a2 = m2 / np.sqrt(m0*m4)
+    if not 0 < a2 <= 1+1e-12:
+        raise ValueError('TB requires 0 < alpha2 <= 1.')
+    nu0 = np.sqrt(m2/m0)/(2*np.pi)
+    if a2 >= 1-1e-10:
+        a2, weight = 1.0, 1.0
+    else:
+        weight = ((a1-a2)*(1.112*(1+a1*a2-(a1+a2))*np.exp(2.11*a2)
+                            +(a1-a2)))/(a2-1)**2
+        if not -1e-12 <= weight <= 1+1e-12:
+            raise ValueError('TB mixture weight is outside [0,1].')
+    kwargs = dict(Sm_cor=Sm_cor, Sm=Sm, Su=Su, gamma=gamma)
+    lc = Narrowband(k,C,Mo,nu0,**kwargs)
+    if a2 == 1:
+        rc = lc
+    elif Sm_cor in ('SWT','Walker') and Sm != 0:
+        kwargs['Sm'] = Sm/a2
+        rc = a2**(k-1)*Narrowband(k,C,Mo,nu0,**kwargs)
+    else:
+        # Power-law amplitude damage and fixed-mean Goodman scale linearly.
+        rc = a2**(k-1)*lc
+    damage = weight*lc+(1-weight)*rc
+    if return_components:
+        return dict(damage=float(damage), LC=float(lc), RC=float(rc),
+                    weight=float(weight), alpha2=float(a2), nu0=float(nu0),
+                    nup=float(nu0/a2))
+    return float(damage)
+
+
+def Dirlik(Mo, k, C, Sm_cor=None, Sm=0.0, Su=None, gamma=None):
     """
     Dirlik damage rate with optional mean-stress correction:
       - None (or Sm=0): closed form
@@ -163,20 +216,4 @@ def Dirlik(Mo, k, C, Sm_cor=None, Sm=0.0, Su=None, gamma=None, calibrate=True):
     E_cor, _ = integrate.quad(integrand_cor, 0.0, np.inf, limit=400,
                               epsrel=1e-8, epsabs=0.0)
 
-    if not calibrate:
-        return float(vp * E_cor / C)
-
-    # ----- Calibration at Sm=0 to remove tiny normalisation drift -----
-    bracket = D1 * Q**k * gamma_func(1.0 + k) + \
-              (np.sqrt(2.0))**k * gamma_func(1.0 + 0.5*k) * (D2 * (abs(Rc))**k + D3)
-    E_unc_ana = (2.0 * sigma)**k * bracket
-
-    def integrand_unc(s):
-        return (2.0 * s)**k * p_sa(s)
-
-    E_unc_num, _ = integrate.quad(integrand_unc, 0.0, np.inf, limit=400,
-                                  epsrel=1e-8, epsabs=0.0)
-
-    calib = 1.0 if E_unc_num <= 0.0 else (E_unc_ana / E_unc_num)
-
-    return float(vp * calib * E_cor / C)
+    return float(vp * E_cor / C)

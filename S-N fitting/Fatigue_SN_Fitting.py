@@ -6,6 +6,10 @@ Place Test_data.txt beside this script. Requires numpy, pandas and matplotlib.
 Run-outs are shown but excluded from fitting. 
 USE_2NF selects reversals (True) or cycles (False); coefficients depend on this
 convention, while the fitted physical S-N curve remains the same.
+The Walker exponent is not fitted: two tests at a single positive stress ratio cannot
+determine it. GAMMA_WALKER = 0.4774 is taken from Dowling et al. (2009) for AA 7075-T6
+(Sy = 521 MPa, Su = 572 MPa); sigma_f' and b are then fitted with gamma fixed.
+Saves SN_corrections.pdf (manuscript Fig. 2) beside this script.
 """
 import numpy as np
 import pandas as pd
@@ -18,7 +22,8 @@ from matplotlib.lines import Line2D
 # 1. SETTINGS
 # ============================================================
 USE_2NF = True
-SU_MPA = 572.0
+SU_MPA = 572.0          # Dowling et al. (2009)
+GAMMA_WALKER = 0.4774   # Dowling et al. (2009), Table 2, AA 7075-T6
 DATA_FILE = Path(__file__).resolve().parent / 'Test_data.txt'
 SHOW_FIGURES = True
 MAIN_FIGURE_MODE = 'triptych'
@@ -87,26 +92,13 @@ def inverse_basquin_fit(stress, life):
     return {'b': 1.0 / m, 'sigma_f': 10.0 ** (-d / m), 'R2': r2, 'm': m, 'd': d}
 
 
-def walker_fit(df, life_col):
+def walker_fit(df, life_col, gamma=GAMMA_WALKER):
+    """Basquin fit of the Walker equivalent amplitudes with a fixed exponent gamma."""
     failures = df.loc[~df['IsRunout']]
-    smax = failures['Smax'].to_numpy(dtype=float)
-    r = failures['R'].to_numpy(dtype=float)
-    life = failures[life_col].to_numpy(dtype=float)
-    if np.any(smax <= 0) or np.any((1.0 - r) / 2.0 <= 0) or np.any(life <= 0):
-        raise ValueError('Smax, life and (1-R)/2 must be positive.')
-    x1 = np.log10(smax)
-    x2 = np.log10((1.0 - r) / 2.0)
-    y = np.log10(life)
-    X = np.column_stack([x1, x2, np.ones_like(x1)])
-    coeffs, _, rank, _ = np.linalg.lstsq(X, y, rcond=None)
-    if rank < 3:
-        raise ValueError('Insufficient independent data to fit Walker gamma.')
-    m1, m2, d = coeffs
-    y_hat = X @ coeffs
-    ss_tot = np.sum((y - np.mean(y)) ** 2)
-    r2 = 1.0 - np.sum((y - y_hat) ** 2) / ss_tot if ss_tot > 0 else np.nan
-    return {'b': 1.0 / m1, 'gamma': m2 / m1, 'sigma_f': 10.0 ** (-d / m1),
-            'R2': r2, 'm1': m1, 'm2': m2, 'd': d}
+    fit = inverse_basquin_fit(equivalent_stress(failures, 'Walker', gamma=gamma),
+                              failures[life_col])
+    fit['gamma'] = gamma
+    return fit
 
 # ============================================================
 # 4. HELPERS
@@ -124,11 +116,10 @@ def format_axes(ax, boxed=False):
 def fit_annotation(model, fit):
     """Equation and inverse-regression quality, following the original plot."""
     life_symbol = r'2N_f' if USE_2NF else r'N_f'
-    eq = (rf'$S_{{\mathrm{{ar}}}}={fit["sigma_f"]:.2f}'
+    eq = (rf'$S_{{\mathrm{{ar}}}}={fit["sigma_f"]:.0f}'
           rf'({life_symbol})^{{{fit["b"]:.3f}}}$')
-    if model in ('SWT', 'Walker'):
-        gamma = 0.5 if model == 'SWT' else fit['gamma']
-        eq += '\n' + rf'$\gamma={gamma:.5f}$'
+    if model == 'Walker':
+        eq += '\n' + rf'$\gamma={fit["gamma"]:.4f}$'
     eq += '\n' + rf'$R^2_{{\log N}}={fit["R2"]:.3f}$'
     return eq
 
@@ -147,8 +138,24 @@ def plot_single_panel(ax, df, life_col, x_curve, model, fit, x_label, y_limits=N
                    marker='>', facecolor=RUNOUT_COLOUR, edgecolor=RUNOUT_COLOUR,
                    linewidth=0.6, zorder=3, label='Run-out')
 
-    ax.plot(x_curve, fit['sigma_f'] * x_curve ** fit['b'], '--', color='black',
+    # Display the existing fit over the observed failure-life range.
+    life_min = failures[life_col].min()
+    life_max = failures[life_col].max()
+    stress_min = failures[f'Sar_{model}'].min()
+    boundary_life = (stress_min / fit['sigma_f']) ** (1.0 / fit['b'])
+    curve_life = x_curve[(x_curve >= life_min) & (x_curve <= life_max)]
+    extra = [life_min, life_max]
+    if life_min <= boundary_life <= life_max:
+        extra.append(boundary_life)
+    curve_life = np.unique(np.concatenate([curve_life, extra]))
+    curve_stress = fit['sigma_f'] * curve_life ** fit['b']
+    supported = curve_life <= boundary_life
+    extrapolated = curve_life >= boundary_life
+    ax.plot(curve_life[supported], curve_stress[supported], '--', color='black',
             linewidth=1.0, zorder=2, label='Basquin fit')
+    ax.plot(curve_life[extrapolated], curve_stress[extrapolated], color='black',
+            linestyle=(0, (0.01, 2.6)), dash_capstyle='round',
+            linewidth=1.5, zorder=2, label='Extrapolation')
     ax.set_xscale('log')
     ax.set_xlim(4e4 if USE_2NF else 2e4, 7e6 if USE_2NF else 3.5e6)
     ax.set_xlabel(x_label)
@@ -188,10 +195,12 @@ def plot_triptych(df, fits, life_col):
                markeredgecolor='black', markersize=6, label='Failure'),
         Line2D([], [], linestyle='none', marker='>', markerfacecolor=RUNOUT_COLOUR,
                markeredgecolor=RUNOUT_COLOUR, markersize=6, label='Run-out'),
-        Line2D([], [], linestyle='--', color='black', linewidth=1.0, label='Basquin fit')
+        Line2D([], [], linestyle='--', color='black', linewidth=1.0, label='Basquin fit'),
+        Line2D([], [], linestyle=(0, (0.01, 2.6)), dash_capstyle='round',
+               color='black', linewidth=1.5, label='Extrapolation')
     ]
     fig.legend(handles=legend_handles, loc='upper center', bbox_to_anchor=(0.5, 1.03),
-               ncol=3, frameon=False, columnspacing=1.2, handlelength=1.4, handletextpad=0.5)
+               ncol=4, frameon=False, columnspacing=1.2, handlelength=1.4, handletextpad=0.5)
     fig.tight_layout(rect=(0, 0, 1, 0.92), w_pad=1.1)
     return fig
 
@@ -238,16 +247,17 @@ def main():
     print('{:<10} {:>16} {:>12} {:>12} {:>12}'.format('Model', "sigma_f' [MPa]", 'b', 'gamma', 'R2'))
     for model in ('SWT', 'Walker', 'Goodman'):
         fit = fits[model]
-        gamma_text = '{:.6f}'.format(fit['gamma']) if model == 'Walker' else ('0.500000' if model == 'SWT' else 'N/A')
+        gamma_text = '{:.4f} (fixed)'.format(fit['gamma']) if model == 'Walker' else ('0.50' if model == 'SWT' else 'N/A')
         print('{:<10} {:>16.3f} {:>12.6f} {:>12} {:>12.5f}'.format(
             model, fit['sigma_f'], fit['b'], gamma_text, fit['R2']))
 
     fit_table = export_fit_table(fits)
-    print('\nFitted parameters')
+    print('\nFitted parameters exported to SN_fit_parameters.csv')
     print(fit_table.to_string(index=False, float_format=lambda x: f'{x:.6f}'))
 
     if MAIN_FIGURE_MODE == 'triptych':
-        plot_triptych(df, fits, life_col)
+        fig = plot_triptych(df, fits, life_col)
+        fig.savefig(Path(__file__).resolve().parent / 'SN_corrections.pdf', bbox_inches='tight')
     else:
         raise ValueError('Unknown MAIN_FIGURE_MODE.')
 

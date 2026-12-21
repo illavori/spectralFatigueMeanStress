@@ -1,0 +1,14 @@
+Test,Estimated_clipped_cycle_fraction_pct,Reference_threshold_kN,Method
+VA1-CM3,7.877458780738938,22.7,Trough reconstruction using measured oscillation centre from lower-amplitude cycles
+VA1-CM4,1.266615466414604,22.7,Trough reconstruction using measured oscillation centre from lower-amplitude cycles
+VA1-CM5,0.0,22.7,Trough reconstruction using measured oscillation centre from lower-amplitude cycles
+VA2-CM2,17.438705108106603,22.7,Trough reconstruction using measured oscillation centre from lower-amplitude cycles
+VA2-CM3,5.044236101941107,22.7,Trough reconstruction using measured oscillation centre from lower-amplitude cycles
+VA2-CM4,0.0,22.7,Trough reconstruction using measured oscillation centre from lower-amplitude cycles
+VA3-CM1,24.147727272727277,22.7,Trough reconstruction using measured oscillation centre from lower-amplitude cycles
+VA3-CM2,9.204337683626504,22.7,Trough reconstruction using measured oscillation centre from lower-amplitude cycles
+VA3-CM3,0.0,22.7,Trough reconstruction using measured oscillation centre from lower-amplitude cycles
+VA3-CM4,0.0,22.7,Trough reconstruction using measured oscillation centre from lower-amplitude cycles
+VA4-CM1,5.07927543124737,22.7,Trough reconstruction using measured oscillation centre from lower-amplitude cycles
+VA4-CM2,0.3251791526981574,22.7,Trough reconstruction using measured oscillation centre from lower-amplitude cycles
+VA4-CM3,0.0,22.7,Trough reconstruction using measured oscillation centre from lower-amplitude cycles

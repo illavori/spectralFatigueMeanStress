@@ -1,9 +1,10 @@
 # -*- coding: utf-8 -*-
 """Batch fatigue assessment of measured experimental force histories.
 
-Keep this script and spectral_fatigue.py in the repository root, with data
-in experimental_data/ (single or multipart HDF5).
+Keep this script and spectral_fatigue.py in the repository root, with the
+recorded histories in experimental_data/ (single or multipart HDF5).
 Run: python experimental_postprocessing.py
+TB uses the component formulation (spectral_fatigue.Tovo_Benasciutti_components).
 
 """
 from pathlib import Path
@@ -18,23 +19,23 @@ import spectral_fatigue as fsm
 
 # 1. Settings: paths are relative to this script, not the working directory.
 DATA_DIR = Path(__file__).resolve().parent / 'experimental_data'
-TESTS = None  # None: all files; or ['VA1-CM3', 'VA2-CM2'].
+TESTS = ['VA1-CM3']  # None: all files; or ['VA1-CM3', 'VA2-CM2'].
 CORRECTIONS = ('SWT', 'Walker', 'Goodman')
 RFC_MEAN_STRESS_MODE = 'cycle'  # 'cycle' or 'global'; supplied script used cycle.
 DIAMETER_MM = 8.0
-# Correction-specific calibrations from Postprocessing.py (Dowling fits).
+# Correction-specific calibrations from S-N fitting/Fatigue_SN_Fitting.py (Dowling regression).
 # S_ar = sigma_f_prime * (2*N_f)**b, with N_f in cycles.
 SN_FITS_2NF = {
     'SWT':     {'sigma_f_prime': 1807.93, 'b': -0.155766},
-    'Walker':  {'sigma_f_prime': 1809.01, 'b': -0.155824},
+    'Walker':  {'sigma_f_prime': 1778.30, 'b': -0.154130},  # gamma fixed at 0.4774
     'Goodman': {'sigma_f_prime': 1751.80, 'b': -0.152827},
 }
 SU_MPA = 572.0
-GAMMA_WALKER = 0.500667
+GAMMA_WALKER = 0.4774  # Dowling et al. (2009), Table 2, AA 7075-T6
 
 
 def get_material_params(correction):
-    """Use the matching S-N calibration, with stress RANGE as in Postprocessing.py."""
+    """Return the S-N calibration of the selected correction in the stress-range convention."""
     fit = SN_FITS_2NF[correction]
     k = -1.0 / fit['b']
     # N_f = C_range / (2 * S_ar)**k (reversals-to-cycles conversion).
@@ -254,7 +255,7 @@ def process_test(name, path):
             args = dict(Sm_cor=correction, Sm=mean, Su=su, gamma=gamma)
         nu0 = np.sqrt(mo[2]/mo[0])/(2*np.pi)
         nb = fsm.Narrowband(k, C, mo, nu0, **args)
-        damage = {'RFC': d_rfc, 'NB': nb, 'TB': nb*fsm.Tovo_Benasciutti(mo, k),
+        damage = {'RFC': d_rfc, 'NB': nb, 'TB': fsm.Tovo_Benasciutti_components(mo, k, C, **args),
             'DK': fsm.Dirlik(mo, k, C, **args)}
         for method, rate in damage.items():
             life = life_frequency/rate if rate > 0 else np.inf
@@ -272,8 +273,7 @@ def process_test(name, path):
     return stats, pd.DataFrame(rows)
 
 
-# 4. Retain experimental_postprocessing.py output scope: tables only.
-# Diagnostic plots and TXT reports from Postprocessing.py are intentionally omitted.
+# 4. Main routine: prints the prediction tables (figures: experimental_visualisation.py).
 def main(data_dir=DATA_DIR):
     statistics, results = [], []
     for name, paths in discover_files(Path(data_dir)).items():

@@ -5,3 +5,8 @@ __pycache__/
 Thumbs.db
 desktop.ini
 ~$*
+figures/
+numerical_results*/
+fatigue_results_plots/
+results/experimental/rainflow_cycles/
+
